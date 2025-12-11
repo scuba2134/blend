@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=67", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blending"
+version = "0.1.0"
+description = "Blending application."
+readme = "README.md"
+requires-python = "==3.11.*"
+dependencies = [
+  "panel>=1.7",
+  "pandas>=1.5",
+  "numpy>=1.23",
+  "matplotlib>=3.7",
+  "bokeh>=3.0",
+  "param>=2.0",
+  "odfpy>=1.4",
+  "ipykernel>=6.0",
+  "jupyter_bokeh>=4.0",
+  "openpyxl>=3.1",
+]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["blending*"]
