@@ -19,7 +19,9 @@ dependencies = [
   "ipykernel>=6.0",
   "jupyter_bokeh>=4.0",
   "openpyxl>=3.1",
-  "holoviews"
+  "holoviews",
+  "hvplot",
+  "plotly",
 ]
 
 [tool.setuptools]
