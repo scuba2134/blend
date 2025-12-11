@@ -1,10 +1,24 @@
-name: blending-env
-channels:
-  - conda-forge
-  - defaults
-dependencies:
-  - python=3.11
-  - pip
-  - panel>=1.7
-  - pip:
-      - -e .
+package:
+  name: '{{ Blending }}'
+  version: '{{ 0.1 }}'
+requirements:
+  build: []
+  run:
+    - ipykernel
+    - pip
+    - foundry-transforms-lib-python
+    - pandas
+    - panel
+    - numpy
+    - matplotlib
+    - bokeh
+    - param
+    - jupyter_bokeh
+    - openpyxl
+  pip:
+    - Flask-Testing
+  run_constrained: []
+source:
+  path: ./blending
+build: null
+test: null

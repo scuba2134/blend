@@ -1,0 +1,9 @@
+[
+  {
+    "tag": "TQE_Tk480",
+    "filename": "TQE_Tk480_Heavy_Reformate_clean.xlsx",
+    "inferentials": ["RVP","RON","MON","T50"],
+    "elements": ["Tank_1", "Tank_2", "RD_1", "RD_2"]
+  }
+  
+]
