@@ -1,0 +1,16 @@
+package:
+  name: '{{ PACKAGE_NAME }}'
+  version: '{{ PACKAGE_VERSION }}'
+source:
+  path: ../src
+requirements:
+  run:
+  - ipykernel
+  - pip
+  - foundry-transforms-lib-python
+  - pandas
+  - python==3.11
+  pip:
+  - transforms-container-ops-python
+  - setuptools<80.0.0
+  - poetry
