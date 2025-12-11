@@ -1,6 +1,11 @@
 package:
   name: '{{ Blending }}'
   version: '{{ 0.1 }}'
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -e .  
 requirements:
   build: []
   run:
@@ -15,6 +20,7 @@ requirements:
     - param
     - jupyter_bokeh
     - openpyxl
+    - holoviews
   pip:
     - Flask-Testing
   run_constrained: []
