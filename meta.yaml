@@ -1,0 +1,21 @@
+name: blending-env
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - panel>=1.7
+  - pandas>=1.5
+  - numpy>=1.23
+  - matplotlib>=3.7
+  - bokeh>=3.0
+  - param>=2.0
+  - odfpy>=1.4
+  - ipykernel>=6.0
+  - openpyxl>=3.1
+  # The following will be installed via pip if not available via conda
+  - pip:
+      - jupyter_bokeh>=4.0
+      - setuptools>=67
+      - wheel
