@@ -8,7 +8,7 @@ alias deactivate 'test $?_OLD_VIRTUAL_PATH != 0 && setenv PATH "$_OLD_VIRTUAL_PA
 # Unset irrelevant variables.
 deactivate nondestructive
 
-setenv VIRTUAL_ENV "/home/user/repo/notebooks/myenv"
+setenv VIRTUAL_ENV "/home/user/repo/blending_3_11"
 
 set _OLD_VIRTUAL_PATH="$PATH"
 setenv PATH "$VIRTUAL_ENV/bin:$PATH"
@@ -17,8 +17,8 @@ setenv PATH "$VIRTUAL_ENV/bin:$PATH"
 set _OLD_VIRTUAL_PROMPT="$prompt"
 
 if (! "$?VIRTUAL_ENV_DISABLE_PROMPT") then
-    set prompt = "(myenv) $prompt"
-    setenv VIRTUAL_ENV_PROMPT "(myenv) "
+    set prompt = "(blending_3_11) $prompt"
+    setenv VIRTUAL_ENV_PROMPT "(blending_3_11) "
 endif
 
 alias pydoc python -m pydoc

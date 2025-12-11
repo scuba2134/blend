@@ -1,4 +1,4 @@
-#!/home/user/repo/notebooks/myenv/bin/python
+#!/home/user/repo/blending_3_11/bin/python3.11
 # -*- coding: utf-8 -*-
 import re
 import sys
