@@ -22,6 +22,7 @@ dependencies = [
   "holoviews",
   "hvplot",
   "plotly",
+  "nbformat"
 ]
 
 [tool.setuptools]
