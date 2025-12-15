@@ -10,12 +10,18 @@
     "filename": "TQE ISOM 493_1RD LIVE.xlsx",
     "inferentials": ["RVP","RON","MON","T50"],
     "elements": ["Tank_1", "Tank_2", "RD_1", "RD_2"]
-  }  
+  },
   {
     "tag": "TQE_Tk488",
     "filename": "TQE LS-SHN 488_1RD LIVE.xlsx",
     "inferentials": ["RVP","RON","MON","T50"],
     "elements": ["Tank_1", "Tank_2", "RD_1", "RD_2"]
-  }  
+  },
+  {
+    "tag": "TQE_Tk489",
+    "filename": "TQE LUF 489_1RD LIVE.xlsx",
+    "inferentials": ["RVP","RON","MON","T50"],
+    "elements": ["Tank_1", "Tank_2", "RD_1", "RD_2"]
+  } 
 ]
-]
+
