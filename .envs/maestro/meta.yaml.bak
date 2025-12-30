@@ -1,0 +1,20 @@
+package:
+  name: '{{ PACKAGE_NAME }}'
+  version: '{{ PACKAGE_VERSION }}'
+source:
+  path: ../src
+requirements:
+  run:
+  - ipykernel
+  - pip
+  - foundry-transforms-lib-python
+  - pandas
+  - python==3.11
+  - streamlit
+  - plotly
+  pip:
+  - holoviews
+  - setuptools<80.0.0
+  - panel
+  - transforms-container-ops-python
+  - poetry

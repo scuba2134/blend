@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from typing import Union 
+from typing import Union
 from blending.core.linear_fit import line_from_two_points_and_predict
 from blending.core.helpers import time_filter_df
 
