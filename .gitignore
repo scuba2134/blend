@@ -135,6 +135,11 @@ cython_debug/
 # VSCode
 .vscode
 
+# Local secrets
+tokens.txt
+token.txt
+*.token
+
 # Jupyter extensions
 .virtual_documents/
 
