@@ -78,9 +78,16 @@ def _persist_session_state_to_disk() -> None:
             if _is_jsonable(v):
                 out[k] = v
 
+    # Merge with existing state so keys for non-visible tanks/rundowns
+    # don't get dropped when the UI is showing a different tank.
+    merged = _load_persisted_state()
+    if not isinstance(merged, dict):
+        merged = {}
+    merged.update(out)
+
     payload = {
         "saved_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
-        "state": out,
+        "state": merged,
     }
 
     path = _settings_state_path()
