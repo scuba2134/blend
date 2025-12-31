@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
@@ -11,6 +12,84 @@ from blending.app.views.diagram import render_diagram_html_from_dict
 
 
 INFERENTIAL_OPTIONS = ["RVP", "RON", "MON", "T50"]
+
+
+def _project_root() -> Path:
+    return Path(__file__).resolve().parents[4]
+
+
+def _settings_state_path() -> Path:
+    return _project_root() / "Data" / "settings_state.json"
+
+
+def _is_jsonable(value: object) -> bool:
+    try:
+        json.dumps(value)
+        return True
+    except Exception:
+        return False
+
+
+def _load_persisted_state() -> dict:
+    path = _settings_state_path()
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("state"), dict):
+            return dict(data["state"])
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _ensure_session_state_loaded_from_disk() -> None:
+    if st.session_state.get("_persist_loaded"):
+        return
+
+    persisted = _load_persisted_state()
+    for k, v in persisted.items():
+        if isinstance(k, str) and not k.startswith("_") and k not in st.session_state:
+            st.session_state[k] = v
+
+    st.session_state["_persist_loaded"] = True
+
+
+def _persist_session_state_to_disk() -> None:
+    # Only persist our Settings keys (avoid Streamlit internals).
+    allow_exact = {
+        "blender_tag",
+        "inferentials",
+        "n_tanks",
+        "selected_refinery",
+        "selected_unit",
+        "active_tank_index",
+    }
+    allow_prefixes = (
+        "tank_",
+        "active_rundown_index_tank_",
+    )
+
+    out: dict[str, object] = {}
+    for k, v in st.session_state.items():
+        if not isinstance(k, str) or k.startswith("_"):
+            continue
+        if k in allow_exact or k.startswith(allow_prefixes):
+            if _is_jsonable(v):
+                out[k] = v
+
+    payload = {
+        "saved_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        "state": out,
+    }
+
+    path = _settings_state_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+    except Exception:
+        # Never break the app if persistence fails (e.g., OneDrive lock)
+        return
 
 
 def _coerce_flow_bph(value: object) -> float | None:
@@ -38,7 +117,7 @@ def _coerce_flow_bph(value: object) -> float | None:
 
 @st.cache_data
 def _load_profiles() -> list[dict]:
-    project_root = Path(__file__).resolve().parents[4]
+    project_root = _project_root()
     profile_path = project_root / "Data" / "data_profile.json"
     if not profile_path.is_file():
         return []
@@ -86,6 +165,8 @@ def _build_diagram_model(
 
 
 def render() -> None:
+    _ensure_session_state_loaded_from_disk()
+
     left_col, right_col = st.columns([1, 1], gap="small")
 
     profiles = _load_profiles()
@@ -111,24 +192,44 @@ def render() -> None:
 
             with basics_col:
                 st.markdown("**Blender setup**")
-                blender_tag = (
-                    st.text_input(
-                        "Blender tag",
-                        value=str(st.session_state.get("blender_tag", "Blender") or "Blender"),
-                        key="blender_tag",
-                    )
-                    .strip()
-                )
+                st.session_state.setdefault("blender_tag", "Blender")
+                st.text_input("Blender tag", key="blender_tag")
+                st.session_state["blender_tag"] = str(st.session_state.get("blender_tag") or "").strip() or "Blender"
 
                 st.divider()
 
                 if refinery_options:
-                    selected_refinery = st.selectbox("Refinery", options=refinery_options)
+                    if (
+                        "selected_refinery" not in st.session_state
+                        or st.session_state.get("selected_refinery") not in refinery_options
+                    ):
+                        st.session_state["selected_refinery"] = refinery_options[0]
+
+                    selected_refinery = st.selectbox(
+                        "Refinery",
+                        options=refinery_options,
+                        key="selected_refinery",
+                    )
                     unit_candidates = [
                         p for p in profiles if _refinery_from_tag(p.get("tag", "")) == selected_refinery
                     ]
                     unit_options = sorted({_unit_from_tag(p.get("tag", "")) for p in unit_candidates if p.get("tag")})
-                    selected_unit = st.selectbox("Unit", options=unit_options) if unit_options else ""
+
+                    if unit_options:
+                        if (
+                            "selected_unit" not in st.session_state
+                            or st.session_state.get("selected_unit") not in unit_options
+                        ):
+                            st.session_state["selected_unit"] = unit_options[0]
+                        selected_unit = st.selectbox(
+                            "Unit",
+                            options=unit_options,
+                            key="selected_unit",
+                        )
+                    else:
+                        st.session_state["selected_unit"] = ""
+                        selected_unit = ""
+
                     for p in unit_candidates:
                         if _unit_from_tag(p.get("tag", "")) == selected_unit:
                             selected_profile = p
@@ -139,13 +240,28 @@ def render() -> None:
 
                 default_inferentials = (selected_profile or {}).get("inferentials") or INFERENTIAL_OPTIONS
                 st.divider()
+                st.session_state.setdefault(
+                    "inferentials",
+                    [i for i in default_inferentials if i in INFERENTIAL_OPTIONS],
+                )
                 inferentials = st.multiselect(
                     "Inferentials to track",
                     options=INFERENTIAL_OPTIONS,
                     default=[i for i in default_inferentials if i in INFERENTIAL_OPTIONS],
+                    key="inferentials",
                 )
 
-                n_tanks = int(st.number_input("Number of tanks", min_value=0, max_value=24, value=1, step=1))
+                st.session_state.setdefault("n_tanks", 1)
+                n_tanks = int(
+                    st.number_input(
+                        "Number of tanks",
+                        min_value=0,
+                        max_value=24,
+                        value=int(st.session_state.get("n_tanks", 1) or 1),
+                        step=1,
+                        key="n_tanks",
+                    )
+                )
 
                 elements = (selected_profile or {}).get("elements") or []
                 selector_options = ["(not set)"] + [str(x) for x in elements]
@@ -183,7 +299,8 @@ def render() -> None:
                     )
 
                     i = active_tank_index
-                    st.text_input("Tank tag", value=f"Tank_{i + 1}", key=f"tank_{i}_tag")
+                    st.session_state.setdefault(f"tank_{i}_tag", f"Tank_{i + 1}")
+                    st.text_input("Tank tag", key=f"tank_{i}_tag")
 
                     n_rundowns = int(
                         st.number_input(
@@ -247,11 +364,8 @@ def render() -> None:
 
                         r = active_rundown_index
 
-                        st.text_input(
-                            "RD tag",
-                            value=f"RD_{i + 1}_{r + 1}",
-                            key=f"tank_{i}_rd_{r}_tag",
-                        )
+                        st.session_state.setdefault(f"tank_{i}_rd_{r}_tag", f"RD_{i + 1}_{r + 1}")
+                        st.text_input("RD tag", key=f"tank_{i}_rd_{r}_tag")
 
                         st.number_input(
                             "Flow (BPH)",
@@ -337,3 +451,5 @@ def render() -> None:
         )
 
         components.html(html, height=600, scrolling=False)
+
+    _persist_session_state_to_disk()
