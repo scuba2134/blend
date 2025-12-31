@@ -3,3 +3,11 @@ headless = true
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+# Light BP-inspired theme with light green accent
+base = "light"
+primaryColor = "#99CC00"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F8F0"
+textColor = "#1A1A1A"

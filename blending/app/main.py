@@ -6,11 +6,13 @@ import numpy as np
 import pandas as pd
 import panel as pn
 
-from ali_c.core.import_data import ImportData
-from ali_c.visualization.sidebar import SidebarDR
-from ali_c.visualization.comparison_view import ComparisonView
-from ali_c.visualization.plots_view import PlotsView
-from ali_c.visualization.profile_view import ProfileView
+# NOTE: This file is legacy and not used by the Streamlit app.
+# Keep it importable, but don't depend on external project modules.
+ImportData = None  # type: ignore[assignment]
+SidebarDR = None  # type: ignore[assignment]
+ComparisonView = None  # type: ignore[assignment]
+PlotsView = None  # type: ignore[assignment]
+ProfileView = None  # type: ignore[assignment]
 
 # ---- Panel setup ----
 pn.extension(
@@ -33,7 +35,7 @@ pn.extension(
 class BLENDINGApp:
     """Owns shared data and wires the pages."""
 
-    def __init__(self, title: str = "Lab-Analyser-Inferential-Comparison (ALI-C)"):
+    def __init__(self, title: str = "Blender Inferential"):
         self.title = title
 
         # Shared data/state
@@ -294,6 +296,7 @@ class BLENDINGApp:
         return tmpl
 
 
-# Register servable so `panel serve ali_c/app/main.py` works
-APP = ALIApp().template
-APP.servable(title="Lab-Analyser-Inferential-Comparison (ALI-C)")
+# Legacy Panel entrypoint placeholder.
+# This repo's UI is Streamlit (see app.py). If you need to resurrect Panel,
+# wire it up here without external project dependencies.
+APP = None
