@@ -56,6 +56,39 @@ def _label_div(text: str, left_px: int, top_px: int, width_px: int) -> str:
     )
 
 
+def _escape_html(text: str) -> str:
+    return (
+        str(text)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#39;")
+    )
+
+
+def _input_label_div(text: str, left_px: int, top_px: int, width_px: int) -> str:
+    safe = _escape_html(text)
+    return (
+        f'<div style="position:absolute;left:{left_px}px;top:{top_px}px;'
+        f"width:{width_px}px;text-align:right;"
+        f"font:500 12px ui-sans-serif,system-ui;"
+        f'color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{safe}</div>'
+    )
+
+
+def _pipe_label_div(text: str, left_px: int, center_y_px: int, width_px: int, border_color: str) -> str:
+    safe = _escape_html(text)
+    return (
+        f'<div style="position:absolute;left:{left_px}px;top:{center_y_px}px;'
+        f'width:{width_px}px;transform:translateY(-50%);text-align:center;'
+        f'font:600 12px ui-sans-serif,system-ui;'
+        f'color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+        f'background:#ffffff;border:2px solid {border_color};border-radius:999px;'
+        f'padding:1px 8px;box-sizing:border-box;">{safe}</div>'
+    )
+
+
 def render_diagram_html_from_dict(
     *,
     tanks: Mapping[str, Mapping[str, Any]],
@@ -87,8 +120,9 @@ def render_diagram_html_from_dict(
     right_margin = int(160 * scale)
     pipe_d = max(2, int(8 * scale))
     nozzle_len = int(18 * scale)
+    input_stub_len = max(nozzle_len, int(120 * scale))
     branch_gap = max(int(40 * scale), int(0.18 * w_t), param_w + int(12 * scale))
-    row_gap = max(h_t + int(40 * scale), int(0.55 * w_t))
+    row_gap = max(h_t + int(68 * scale), int(0.70 * w_t))
 
     manifold_cx = left_margin + w_t + BORDER_PX + nozzle_len + branch_gap
     manifold_x = manifold_cx - pipe_d // 2
@@ -133,11 +167,23 @@ def render_diagram_html_from_dict(
             for k in range(n_inputs):
                 frac = (k + 1) / (n_inputs + 1)
                 yk = int(top + frac * h_t)
-                left_stub_x = left - nozzle_len
+                left_stub_x = left - input_stub_len
                 parts.append(
                     f'<div style="position:absolute;left:{left_stub_x}px;top:{yk - pipe_d/2}px;'
-                    f'width:{nozzle_len}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+                    f'width:{input_stub_len}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
                 )
+
+                label = ""
+                item = inputs[k]
+                if isinstance(item, dict):
+                    label = str(item.get("label", "") or "")
+                else:
+                    label = str(item or "")
+
+                if label:
+                    # Center the label on the blue rundown pipe.
+                    label_left = left_stub_x
+                    parts.append(_pipe_label_div(label, label_left, yk, input_stub_len, PIPE_IN_COLOR))
 
     # vertical manifold
     if y_centers:
