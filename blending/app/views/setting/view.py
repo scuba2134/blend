@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import streamlit as st
@@ -10,6 +11,29 @@ from blending.app.views.diagram import render_diagram_html_from_dict
 
 
 INFERENTIAL_OPTIONS = ["RVP", "RON", "MON", "T50"]
+
+
+def _coerce_flow_bph(value: object) -> float | None:
+    if value is None:
+        return None
+
+    if isinstance(value, str):
+        s = value.strip()
+        if not s or s == "--":
+            return None
+        try:
+            f = float(s)
+        except Exception:
+            return None
+    else:
+        try:
+            f = float(value)
+        except Exception:
+            return None
+
+    if not math.isfinite(f):
+        return None
+    return f
 
 
 @st.cache_data
@@ -175,21 +199,22 @@ def render() -> None:
                     st.divider()
                     st.markdown("**Lab measurements**")
                     if inferentials:
-                        tank_inf_tabs = st.tabs(inferentials)
-                        for inf, tab in zip(inferentials, tank_inf_tabs, strict=False):
-                            with tab:
-                                st.selectbox(
-                                    "Lab tag",
-                                    options=selector_options,
-                                    key=f"tank_{i}_lab_{inf}",
-                                )
+                        for inf in inferentials:
+                            st.selectbox(
+                                f"{inf} lab tag",
+                                options=selector_options,
+                                key=f"tank_{i}_lab_{inf}",
+                            )
                     else:
                         st.caption("Select at least one inferential to configure lab tags.")
 
                     st.divider()
                     st.markdown("**Instruments**")
+                    tank_tag_for_label = (
+                        str(st.session_state.get(f"tank_{i}_tag", "") or "").strip() or "--"
+                    )
                     st.selectbox(
-                        "Tank Level (detector)",
+                        f"Level ({tank_tag_for_label})",
                         options=["(not set)", "LEVEL"],
                         key=f"tank_{i}_level_detector",
                     )
@@ -231,7 +256,10 @@ def render() -> None:
                         st.number_input(
                             "Flow (BPH)",
                             min_value=0.0,
-                            value=float(st.session_state.get(f"tank_{i}_rd_{r}_flow_bph", 0.0) or 0.0),
+                            value=(
+                                _coerce_flow_bph(st.session_state.get(f"tank_{i}_rd_{r}_flow_bph", None))
+                                or 0.0
+                            ),
                             step=10.0,
                             key=f"tank_{i}_rd_{r}_flow_bph",
                         )
@@ -239,21 +267,22 @@ def render() -> None:
                         st.divider()
                         st.markdown("**Lab measurements**")
                         if inferentials:
-                            rd_inf_tabs = st.tabs(inferentials)
-                            for inf, tab in zip(inferentials, rd_inf_tabs, strict=False):
-                                with tab:
-                                    st.selectbox(
-                                        "Lab tag",
-                                        options=selector_options,
-                                        key=f"tank_{i}_rd_{r}_lab_{inf}",
-                                    )
+                            for inf in inferentials:
+                                st.selectbox(
+                                    f"{inf} lab tag",
+                                    options=selector_options,
+                                    key=f"tank_{i}_rd_{r}_lab_{inf}",
+                                )
                         else:
                             st.caption("Select at least one inferential to configure lab tags.")
 
                         st.divider()
                         st.markdown("**Instruments**")
+                        rd_tag_for_label = (
+                            str(st.session_state.get(f"tank_{i}_rd_{r}_tag", "") or "").strip() or "--"
+                        )
                         st.selectbox(
-                            "Flow (BPH) detector",
+                            f"Flow ({rd_tag_for_label}) detector",
                             options=["(not set)", "FLOW_BPH"],
                             key=f"tank_{i}_rd_{r}_flow_detector",
                         )
@@ -281,9 +310,9 @@ def render() -> None:
             labels: list[str] = []
             for r in range(n_rd):
                 rd_tag = str(st.session_state.get(f"tank_{i}_rd_{r}_tag", f"RD_{i + 1}_{r + 1}") or "").strip()
-                flow_bph = float(st.session_state.get(f"tank_{i}_rd_{r}_flow_bph", 0.0) or 0.0)
+                flow_bph = _coerce_flow_bph(st.session_state.get(f"tank_{i}_rd_{r}_flow_bph", None))
                 label = rd_tag or f"RD_{i + 1}_{r + 1}"
-                if flow_bph > 0:
+                if flow_bph is not None and flow_bph > 0:
                     label = f"{label} ({flow_bph:.0f} BPH)"
                 labels.append(label)
             rundown_labels_per_tank.append(labels)

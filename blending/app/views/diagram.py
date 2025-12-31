@@ -77,16 +77,32 @@ def _input_label_div(text: str, left_px: int, top_px: int, width_px: int) -> str
     )
 
 
-def _pipe_label_div(text: str, left_px: int, center_y_px: int, width_px: int, border_color: str) -> str:
+def _pipe_label_div(text: str, center_x_px: int, center_y_px: int, max_width_px: int, border_color: str) -> str:
     safe = _escape_html(text)
     return (
-        f'<div style="position:absolute;left:{left_px}px;top:{center_y_px}px;'
-        f'width:{width_px}px;transform:translateY(-50%);text-align:center;'
+        f'<div style="position:absolute;left:{center_x_px}px;top:{center_y_px}px;'
+        f'transform:translate(-50%,-50%);text-align:center;'
         f'font:600 12px ui-sans-serif,system-ui;'
         f'color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+        f'max-width:{max_width_px}px;'
         f'background:#ffffff;border:2px solid {border_color};border-radius:999px;'
         f'padding:1px 8px;box-sizing:border-box;">{safe}</div>'
     )
+
+
+def _rundown_key(label: str) -> str:
+    """Normalize a rundown label to a tag key.
+
+    The Settings page may append flow like: "RD_X (1200 BPH)".
+    For diagram grouping, treat all of those as the same rundown tag "RD_X".
+    """
+
+    s = (label or "").strip()
+    if not s:
+        return ""
+    if "(" in s:
+        s = s.split("(", 1)[0].strip()
+    return s
 
 
 def render_diagram_html_from_dict(
@@ -122,16 +138,30 @@ def render_diagram_html_from_dict(
     nozzle_len = int(18 * scale)
     input_stub_len = max(nozzle_len, int(120 * scale))
     branch_gap = max(int(40 * scale), int(0.18 * w_t), param_w + int(12 * scale))
-    row_gap = max(h_t + int(68 * scale), int(0.70 * w_t))
+    # Dynamic vertical spacing between tanks:
+    # - more space when there are few tanks
+    # - tighter (but readable) when there are many tanks
+    # - clamped to a reasonable min/max so it never explodes or collapses
+    names = list(tanks.keys())
+    n_tanks = max(1, len(names))
+    min_gap = max(h_t + int(44 * scale), int(0.55 * w_t))
+    max_gap = max(h_t + int(110 * scale), int(0.92 * w_t))
+    base_gap = max(h_t + int(68 * scale), int(0.70 * w_t))
+    # factor: 1 tank => ~1.10x; 6 tanks => ~0.80x; 10+ tanks => floor at 0.65x
+    factor = max(0.65, min(1.10, 1.10 - 0.06 * (n_tanks - 1)))
+    row_gap = int(max(min_gap, min(max_gap, base_gap * factor)))
 
     manifold_cx = left_margin + w_t + BORDER_PX + nozzle_len + branch_gap
     manifold_x = manifold_cx - pipe_d // 2
 
-    names = list(tanks.keys())
     y0 = int(top_margin)
     y_centers = [y0 + i * row_gap for i in range(len(names))]
 
     parts: list[str] = []
+
+    # Collect external inputs (rundowns) so we can render shared stubs when tags match.
+    # key -> {"display": str, "points": [(y, tank_left)]}
+    input_groups: dict[str, dict[str, Any]] = {}
 
     for i, name in enumerate(names):
         data = tanks.get(name, {}) or {}
@@ -167,12 +197,6 @@ def render_diagram_html_from_dict(
             for k in range(n_inputs):
                 frac = (k + 1) / (n_inputs + 1)
                 yk = int(top + frac * h_t)
-                left_stub_x = left - input_stub_len
-                parts.append(
-                    f'<div style="position:absolute;left:{left_stub_x}px;top:{yk - pipe_d/2}px;'
-                    f'width:{input_stub_len}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
-                )
-
                 label = ""
                 item = inputs[k]
                 if isinstance(item, dict):
@@ -180,10 +204,71 @@ def render_diagram_html_from_dict(
                 else:
                     label = str(item or "")
 
-                if label:
-                    # Center the label on the blue rundown pipe.
-                    label_left = left_stub_x
-                    parts.append(_pipe_label_div(label, label_left, yk, input_stub_len, PIPE_IN_COLOR))
+                if not label:
+                    continue
+
+                key = _rundown_key(label)
+                if not key:
+                    continue
+
+                grp = input_groups.get(key)
+                if grp is None:
+                    grp = {"display": label, "labels": [label], "points": []}
+                    input_groups[key] = grp
+                else:
+                    grp["labels"].append(label)
+                grp["points"].append((int(yk), int(left)))
+
+    # Render external input stubs (rundowns). If multiple tanks share the same tag,
+    # draw a single shared blue trunk with branches to each tank.
+    trunk_x = left_margin - input_stub_len
+    for key, grp in input_groups.items():
+        points = list(grp.get("points") or [])
+        if not points:
+            continue
+
+        labels = list(grp.get("labels") or [])
+        display = str(grp.get("display") or key)
+        # If flows differ (labels differ), show just the tag to avoid confusing output.
+        if len({(s or "").strip() for s in labels}) > 1:
+            display = key
+
+        points.sort(key=lambda t: t[0])
+        ys = [p[0] for p in points]
+        y_min, y_max = min(ys), max(ys)
+
+        if len(points) == 1:
+            yk, tank_left = points[0]
+            parts.append(
+                f'<div style="position:absolute;left:{trunk_x}px;top:{yk - pipe_d/2}px;'
+                f'width:{input_stub_len}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+            )
+            badge_cx = int(trunk_x + (input_stub_len / 2))
+            parts.append(_pipe_label_div(display, badge_cx, yk, input_stub_len, PIPE_IN_COLOR))
+        else:
+            # vertical trunk
+            trunk_left = int(trunk_x)
+            trunk_top = int(y_min - pipe_d / 2)
+            trunk_h = int((y_max - y_min) + pipe_d)
+            parts.append(
+                f'<div style="position:absolute;left:{trunk_left}px;top:{trunk_top}px;'
+                f'width:{pipe_d}px;height:{trunk_h}px;background:{PIPE_IN_COLOR};"></div>'
+            )
+
+            # branches to each tank
+            for yk, tank_left in points:
+                branch_start_x = int(trunk_left + pipe_d)
+                branch_w = int(tank_left - branch_start_x)
+                if branch_w > 0:
+                    parts.append(
+                        f'<div style="position:absolute;left:{branch_start_x}px;top:{yk - pipe_d/2}px;'
+                        f'width:{branch_w}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+                    )
+
+            # badge centered on the shared inlet region
+            badge_cy = int((y_min + y_max) / 2)
+            badge_cx = int(trunk_x + (input_stub_len * 0.55))
+            parts.append(_pipe_label_div(display, badge_cx, badge_cy, input_stub_len, PIPE_IN_COLOR))
 
     # vertical manifold
     if y_centers:
