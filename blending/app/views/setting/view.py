@@ -194,7 +194,7 @@ def render() -> None:
                 st.markdown("**Blender setup**")
                 st.session_state.setdefault("blender_tag", "Blender")
                 st.text_input("Blender tag", key="blender_tag")
-                st.session_state["blender_tag"] = str(st.session_state.get("blender_tag") or "").strip() or "Blender"
+                blender_tag = str(st.session_state.get("blender_tag") or "").strip() or "Blender"
 
                 st.divider()
 
@@ -437,7 +437,7 @@ def render() -> None:
             rundown_labels_per_tank=rundown_labels_per_tank,
         )
 
-        blender["label"] = str(st.session_state.get("blender_tag", "Blender") or "Blender").strip() or "Blender"
+        blender["label"] = blender_tag
 
         scale = 0.60
         html = render_diagram_html_from_dict(
