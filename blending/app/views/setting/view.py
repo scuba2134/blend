@@ -357,7 +357,6 @@ def render() -> None:
                 inferentials = st.multiselect(
                     "Inferentials to track",
                     options=INFERENTIAL_OPTIONS,
-                    default=[i for i in default_inferentials if i in INFERENTIAL_OPTIONS],
                     key="inferentials",
                 )
 
@@ -531,7 +530,7 @@ def render() -> None:
                         st.caption("No rundowns configured for this tank.")
 
     with right_col:
-        st.caption("Starter diagram placeholder — we’ll wire this to live data next.")
+        st.subheader("System Diagram")
 
         primary = st.get_option("theme.primaryColor") or "#99CC00"
 

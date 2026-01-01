@@ -99,8 +99,9 @@ def _pipe_label_div(text: str, center_x_px: int, center_y_px: int, max_width_px:
         f'font:600 12px ui-sans-serif,system-ui;'
         f'color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
         f'max-width:{max_width_px}px;'
-        f'background:#ffffff;border:2px solid {border_color};border-radius:999px;'
-        f'padding:1px 8px;box-sizing:border-box;">{safe}</div>'
+        f'background:#ffffffcc;border:2px solid {border_color};border-radius:8px;'
+        f'min-width:54px;'
+        f'padding:1px 8px;box-sizing:border-box;z-index:2;">{safe}</div>'
     )
 
 
@@ -127,9 +128,10 @@ def render_diagram_html_from_dict(
     blender_level = blender.get("level", 0.6)
     blender_label = blender.get("label", "Blender")
 
-    # tank h = w_b; tank w = 0.75 * h_b
-    h_t = int(w_b)
-    w_t = int(0.75 * h_b)
+    # Tank sizing tuned for readability: keep them clearly taller than before
+    # without overwhelming the blender.
+    h_t = max(80, int(0.55 * h_b))
+    w_t = max(120, int(1.50 * w_b))
 
     param_w = int(140 * scale)
     left_margin = int(48 * scale) + param_w + int(12 * scale)
@@ -213,14 +215,32 @@ def render_diagram_html_from_dict(
                     continue
 
                 stub_left = int(left - input_stub_len)
+                stub_right = int(left)
                 stub_w = int(input_stub_len)
-                parts.append(
-                    f'<div style="position:absolute;left:{stub_left}px;top:{yk - pipe_d/2}px;'
-                    f'width:{stub_w}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
-                )
 
-                # Place the badge on the stub, slightly away from the tank.
-                badge_cx = int(stub_left + int(0.65 * stub_w))
+                # Place the badge near the tank with a visible pipe segment between.
+                badge_gap_from_tank = max(int(26 * scale), int(0.20 * stub_w))
+                badge_cx = int(stub_right - badge_gap_from_tank)
+
+                # Split the stub into 2 segments so the badge doesn't "erase" the line under it.
+                badge_span = max(int(54 * scale), int(0.40 * stub_w))
+                badge_half = int(badge_span / 2)
+                pipe_gap = max(2, int(6 * scale))
+                left_seg_w = max(0, (badge_cx - badge_half - pipe_gap) - stub_left)
+                right_seg_left = min(stub_right, (badge_cx + badge_half + pipe_gap))
+                right_seg_w = max(0, stub_right - right_seg_left)
+
+                if left_seg_w > 0:
+                    parts.append(
+                        f'<div style="position:absolute;left:{stub_left}px;top:{yk - pipe_d/2}px;'
+                        f'width:{left_seg_w}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+                    )
+                if right_seg_w > 0:
+                    parts.append(
+                        f'<div style="position:absolute;left:{right_seg_left}px;top:{yk - pipe_d/2}px;'
+                        f'width:{right_seg_w}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+                    )
+
                 parts.append(
                     _pipe_label_div(
                         label,
