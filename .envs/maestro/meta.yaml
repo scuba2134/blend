@@ -10,6 +10,7 @@ requirements:
   - foundry-transforms-lib-python
   - pandas
   - python==3.11
+  - streamlit
   pip:
   - holoviews
   - setuptools<80.0.0
