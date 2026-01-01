@@ -1,9 +1,9 @@
 {
-  "saved_at": "2026-01-01T00:45:14Z",
+  "saved_at": "2026-01-01T16:11:22Z",
   "state": {
     "active_rundown_index_tank_0": 1,
     "active_rundown_index_tank_1": 0,
-    "active_tank_index": 1,
+    "active_tank_index": 0,
     "blender_tag": "Blender",
     "inferentials": [
       "RVP",
@@ -11,7 +11,28 @@
       "MON"
     ],
     "n_tanks": 2,
-    "selected_refinery": "TQE",
+    "selected_refinery": {
+      "__apiName": "Refinery",
+      "__primaryKey": "Rotterdam",
+      "__rid": "ri.phonograph2-objects.main.object.v4.88a90e9a-2264-4a33-b4f1-5ccd95d5e986.ATAFP2QMQJ5S1EGEHTL_A04FU1ZOE3U6BH5EJHGR0HX0",
+      "__title": "Rotterdam",
+      "country": "Netherlands",
+      "countryCode": "NLD",
+      "facilityDescription": "BP RAFFINADERIJ ROTTERDAM B.V.",
+      "facilityId": "1001",
+      "geopoint": {
+        "coordinates": [
+          4.113713724424293,
+          51.93920208466103
+        ],
+        "type": "Point"
+      },
+      "isActive": true,
+      "location": "Rotterdam",
+      "plantName": "BP RAFFINADERIJ ROTTERDAM B.V.",
+      "refineryCode": "ROT",
+      "refineryName": "Rotterdam"
+    },
     "selected_unit": "Tk480",
     "tank_0_lab_MON": "(not set)",
     "tank_0_lab_RON": "(not set)",

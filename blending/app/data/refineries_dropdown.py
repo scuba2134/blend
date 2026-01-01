@@ -87,7 +87,17 @@ def render_country_refinery_dropdowns() -> tuple[dict | None, dict | None]:
     try:
         refineries, countries = _load_refineries_and_countries()
     except Exception as exc:
-        st.error(f"Failed to load refineries from Foundry: {exc}")
+        msg = str(exc)
+        if "UNAUTHORIZED" in msg or "Unauthorized" in msg:
+            st.error(
+                "Failed to load refineries from Foundry (UNAUTHORIZED). "
+                "Check your Foundry token permissions and hostname. "
+                f"Current HOST: {HOST}. "
+                "You can set HOST in tokens.txt (HOST=<url>) and ensure the token can access "
+                "ontology='default' with object types 'Refinery' and 'Country_2'."
+            )
+        else:
+            st.error(f"Failed to load refineries from Foundry: {exc}")
         return None, None
 
     if not countries:
