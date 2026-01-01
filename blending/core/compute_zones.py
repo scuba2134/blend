@@ -54,9 +54,15 @@ def compute_Z(
 
 
 def build_Z_TK_dict(
-    df_RD_series, PI, true_time, Z0,inferential="RVP",
+    df_RD_series,
+    PI,
+    true_time,
+    Z0,
+    inferential="RVP",
     first_index=1, last_index=None,
     custom_time=None,
+    tank_key: str = "Tank_1",
+    rd_key: str = "RD_1",
 ):
     # ---- 0) Work on a copy and ensure datetime ----
     df_RD = df_RD_series.copy(deep=True).reset_index(drop=True)
@@ -97,14 +103,14 @@ def build_Z_TK_dict(
             end   = df_RD[inferential+"_TimeStamp"].iloc[index + 1]
 
             TVol_Zi = time_filter_df(
-                PI["Tank_1"]["LEVEL"],
+                PI[tank_key]["LEVEL"],
                 "TANK LEVEL_TimeStamp",
                 "TANK VOL",
                 start, end,
             ).sort_values("t").reset_index(drop=True)
 
             RDVol_Zi = time_filter_df(
-                PI["RD_1"]["FLOW"],
+                PI[rd_key]["FLOW"],
                 "Flow - BPH_TimeStamp",
                 "VOL 5min",
                 start, end,
@@ -140,14 +146,14 @@ def build_Z_TK_dict(
             Z0_seg = prev_df.loc[mask0, prev_col].iloc[-1] if mask0.any() else Z0
 
             TVol_seg = time_filter_df(
-                PI["Tank_1"]["LEVEL"],
+                PI[tank_key]["LEVEL"],
                 "TANK LEVEL_TimeStamp",
                 "TANK VOL",
                 t0, t2,
             ).sort_values("t").reset_index(drop=True)
 
             RDVol_seg = time_filter_df(
-                PI["RD_1"]["FLOW"],
+                PI[rd_key]["FLOW"],
                 "Flow - BPH_TimeStamp",
                 "VOL 5min",
                 t0, t2,

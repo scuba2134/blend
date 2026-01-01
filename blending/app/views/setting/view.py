@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +14,141 @@ from blending.app.data.refineries_dropdown import render_country_refinery_dropdo
 
 
 INFERENTIAL_OPTIONS = ["RVP", "RON", "MON", "T50"]
+
+
+def _local_data_enabled() -> bool:
+    value = (os.getenv("BLENDING_LOCAL_DATA") or "").strip().lower()
+    return value in {"1", "true", "yes", "y", "on"}
+
+
+def _local_defaults_key_for_profile(profile: dict) -> str:
+    mode = "local" if _local_data_enabled() else "remote"
+    return f"{mode}:{profile.get('tag') or ''}"
+
+
+def _coerce_int(value: object, default: int = 0) -> int:
+    if value is None:
+        return default
+    try:
+        return int(str(value))
+    except Exception:
+        return default
+
+
+def _clear_stale_tank_and_rundown_keys(n_tanks: int, n_rundowns_per_tank: dict[int, int]) -> None:
+    # Keep this simple and deterministic: we only manage the known tank/rd key shapes.
+    max_items = 24
+
+    for tank_index in range(max_items):
+        if tank_index >= n_tanks:
+            prefix = f"tank_{tank_index}_"
+            for k in list(st.session_state.keys()):
+                if isinstance(k, str) and k.startswith(prefix):
+                    st.session_state.pop(k, None)
+            continue
+
+        n_rundowns = int(n_rundowns_per_tank.get(tank_index, 0) or 0)
+        for rundown_index in range(max_items):
+            if rundown_index < n_rundowns:
+                continue
+            prefix = f"tank_{tank_index}_rd_{rundown_index}_"
+            for k in list(st.session_state.keys()):
+                if isinstance(k, str) and k.startswith(prefix):
+                    st.session_state.pop(k, None)
+
+
+def _flatten_local_settings(local_settings: dict) -> dict[str, object]:
+    """Convert structured local_settings into the session_state keys used by the UI."""
+    out: dict[str, object] = {}
+
+    tanks = local_settings.get("tanks")
+    if not isinstance(tanks, list):
+        # Back-compat: if it's already a flat map, return as-is.
+        return {str(k): v for k, v in local_settings.items() if isinstance(k, str)}
+
+    out["n_tanks"] = len(tanks)
+    for tank_index, tank in enumerate(tanks):
+        if not isinstance(tank, dict):
+            continue
+
+        tank_tag = str(tank.get("tag") or "").strip() or f"Tank_{tank_index + 1}"
+        out[f"tank_{tank_index}_tag"] = tank_tag
+
+        pi_tags = tank.get("pi_tags")
+        if not isinstance(pi_tags, dict):
+            pi_tags = {}
+        for inf in INFERENTIAL_OPTIONS:
+            val = pi_tags.get(inf)
+            out[f"tank_{tank_index}_pi_{inf}"] = "" if val is None else str(val)
+
+        level_tag = tank.get("level_tag")
+        out[f"tank_{tank_index}_pi_level"] = "" if level_tag is None else str(level_tag)
+
+        rundowns = tank.get("rundowns")
+        if not isinstance(rundowns, list):
+            rundowns = []
+
+        out[f"tank_{tank_index}_n_rundowns"] = len(rundowns)
+
+        for rundown_index, rundown in enumerate(rundowns):
+            if not isinstance(rundown, dict):
+                continue
+
+            rd_tag = str(rundown.get("tag") or "").strip() or f"RD_{rundown_index + 1}"
+            out[f"tank_{tank_index}_rd_{rundown_index}_tag"] = rd_tag
+
+            flow_tag = rundown.get("flow_tag")
+            out[f"tank_{tank_index}_rd_{rundown_index}_pi_flow"] = "" if flow_tag is None else str(flow_tag)
+
+            rd_pi_tags = rundown.get("pi_tags")
+            if not isinstance(rd_pi_tags, dict):
+                rd_pi_tags = {}
+            for inf in INFERENTIAL_OPTIONS:
+                val = rd_pi_tags.get(inf)
+                out[f"tank_{tank_index}_rd_{rundown_index}_pi_{inf}"] = "" if val is None else str(val)
+
+    return out
+
+
+def _apply_local_profile_defaults(profile: dict) -> None:
+    # Apply defaults once per selected profile (so switching profiles works).
+    profile_key = _local_defaults_key_for_profile(profile)
+    if st.session_state.get("_local_defaults_applied_for") == profile_key:
+        return
+
+    defaults = profile.get("local_settings")
+    if not isinstance(defaults, dict):
+        st.session_state["_local_defaults_applied_for"] = profile_key
+        return
+
+    flattened = _flatten_local_settings(defaults)
+
+    # In Local Data mode, local_settings should override whatever was persisted.
+    # Do it once per profile selection, then allow the user to edit.
+    overwrite = _local_data_enabled()
+    for key, value in flattened.items():
+        if not isinstance(key, str) or not key:
+            continue
+        if overwrite:
+            st.session_state[key] = value
+        else:
+            st.session_state.setdefault(key, value)
+
+    if overwrite:
+        # Clear any stale keys from previous profiles / persisted state.
+        new_n_tanks = _coerce_int(flattened.get("n_tanks", st.session_state.get("n_tanks", 0)), 0)
+        n_rundowns_per_tank: dict[int, int] = {}
+        for tank_index in range(max(0, min(new_n_tanks, 24))):
+            n_rundowns_per_tank[tank_index] = _coerce_int(flattened.get(f"tank_{tank_index}_n_rundowns", 0), 0)
+
+        _clear_stale_tank_and_rundown_keys(new_n_tanks, n_rundowns_per_tank)
+
+        # Clamp active indices to avoid pointing at removed items.
+        st.session_state["active_tank_index"] = 0
+        for tank_index in range(max(0, min(new_n_tanks, 24))):
+            st.session_state[f"active_rundown_index_tank_{tank_index}"] = 0
+
+    st.session_state["_local_defaults_applied_for"] = profile_key
 
 
 def _small_divider() -> None:
@@ -109,29 +245,6 @@ def _persist_session_state_to_disk() -> None:
         return
 
 
-def _coerce_flow_bph(value: object) -> float | None:
-    if value is None:
-        return None
-
-    if isinstance(value, str):
-        s = value.strip()
-        if not s or s == "--":
-            return None
-        try:
-            f = float(s)
-        except Exception:
-            return None
-    else:
-        try:
-            f = float(value)
-        except Exception:
-            return None
-
-    if not math.isfinite(f):
-        return None
-    return f
-
-
 @st.cache_data
 def _load_profiles() -> list[dict]:
     project_root = _project_root()
@@ -188,7 +301,17 @@ def render() -> None:
 
     profiles = _load_profiles()
 
-    selected_profile: dict | None = profiles[0] if profiles else None
+    selected_profile: dict | None = None
+    if profiles:
+        # In Local Data mode, let users pick a profile. Otherwise keep legacy default.
+        if _local_data_enabled():
+            tags = [str(p.get("tag") or "").strip() for p in profiles]
+            tags = [t for t in tags if t]
+            st.session_state.setdefault("selected_profile_tag", tags[0] if tags else "")
+            chosen = str(st.session_state.get("selected_profile_tag") or "")
+            selected_profile = next((p for p in profiles if str(p.get("tag") or "") == chosen), profiles[0])
+        else:
+            selected_profile = profiles[0]
 
     with left_col:
         with st.container(border=True):
@@ -205,8 +328,25 @@ def render() -> None:
 
                 _small_divider()
 
-                # Country -> Refinery dropdowns (Foundry)
-                render_country_refinery_dropdowns()
+                if _local_data_enabled():
+                    st.markdown("**Data source**")
+                    st.caption("Local data mode is enabled (Foundry dropdowns disabled).")
+                    if profiles:
+                        options = [str(p.get("tag") or "").strip() for p in profiles if str(p.get("tag") or "").strip()]
+                        st.selectbox(
+                            "Local dataset",
+                            options=options,
+                            key="selected_profile_tag",
+                        )
+                        # Re-resolve selected profile after selection.
+                        chosen = str(st.session_state.get("selected_profile_tag") or "")
+                        selected_profile = next((p for p in profiles if str(p.get("tag") or "") == chosen), selected_profile)
+                        if isinstance(selected_profile, dict):
+                            st.session_state["selected_unit"] = _unit_from_tag(str(selected_profile.get("tag") or ""))
+                            _apply_local_profile_defaults(selected_profile)
+                else:
+                    # Country -> Refinery dropdowns (Foundry)
+                    render_country_refinery_dropdowns()
 
                 default_inferentials = (selected_profile or {}).get("inferentials") or INFERENTIAL_OPTIONS
                 _small_divider()
@@ -287,11 +427,17 @@ def render() -> None:
                     st.markdown("**Lab measurements**")
                     if inferentials:
                         for inf in inferentials:
-                            st.selectbox(
-                                f"{inf} lab tag",
-                                options=selector_options,
-                                key=f"tank_{i}_lab_{inf}",
-                            )
+                            if _local_data_enabled():
+                                st.text_input(
+                                    f"{inf} PI tag",
+                                    key=f"tank_{i}_pi_{inf}",
+                                )
+                            else:
+                                st.selectbox(
+                                    f"{inf} lab tag",
+                                    options=selector_options,
+                                    key=f"tank_{i}_lab_{inf}",
+                                )
                     else:
                         st.caption("Select at least one inferential to configure lab tags.")
 
@@ -300,11 +446,17 @@ def render() -> None:
                     tank_tag_for_label = (
                         str(st.session_state.get(f"tank_{i}_tag", "") or "").strip() or "--"
                     )
-                    st.selectbox(
-                        f"Level ({tank_tag_for_label})",
-                        options=["(not set)", "LEVEL"],
-                        key=f"tank_{i}_level_detector",
-                    )
+                    if _local_data_enabled():
+                        st.text_input(
+                            f"Level PI tag ({tank_tag_for_label})",
+                            key=f"tank_{i}_pi_level",
+                        )
+                    else:
+                        st.selectbox(
+                            f"Level ({tank_tag_for_label})",
+                            options=["(not set)", "LEVEL"],
+                            key=f"tank_{i}_level_detector",
+                        )
 
             with rundowns_col:
                 st.markdown("**Rundowns setup**")
@@ -337,26 +489,21 @@ def render() -> None:
                         st.session_state.setdefault(f"tank_{i}_rd_{r}_tag", f"RD_{i + 1}_{r + 1}")
                         st.text_input("RD tag", key=f"tank_{i}_rd_{r}_tag")
 
-                        st.number_input(
-                            "Flow (BPH)",
-                            min_value=0.0,
-                            value=(
-                                _coerce_flow_bph(st.session_state.get(f"tank_{i}_rd_{r}_flow_bph", None))
-                                or 0.0
-                            ),
-                            step=10.0,
-                            key=f"tank_{i}_rd_{r}_flow_bph",
-                        )
-
                         _small_divider()
                         st.markdown("**Lab measurements**")
                         if inferentials:
                             for inf in inferentials:
-                                st.selectbox(
-                                    f"{inf} lab tag",
-                                    options=selector_options,
-                                    key=f"tank_{i}_rd_{r}_lab_{inf}",
-                                )
+                                if _local_data_enabled():
+                                    st.text_input(
+                                        f"{inf} PI tag",
+                                        key=f"tank_{i}_rd_{r}_pi_{inf}",
+                                    )
+                                else:
+                                    st.selectbox(
+                                        f"{inf} lab tag",
+                                        options=selector_options,
+                                        key=f"tank_{i}_rd_{r}_lab_{inf}",
+                                    )
                         else:
                             st.caption("Select at least one inferential to configure lab tags.")
 
@@ -365,11 +512,17 @@ def render() -> None:
                         rd_tag_for_label = (
                             str(st.session_state.get(f"tank_{i}_rd_{r}_tag", "") or "").strip() or "--"
                         )
-                        st.selectbox(
-                            f"Flow ({rd_tag_for_label}) detector",
-                            options=["(not set)", "FLOW_BPH"],
-                            key=f"tank_{i}_rd_{r}_flow_detector",
-                        )
+                        if _local_data_enabled():
+                            st.text_input(
+                                f"Flow tag ({rd_tag_for_label})",
+                                key=f"tank_{i}_rd_{r}_pi_flow",
+                            )
+                        else:
+                            st.selectbox(
+                                f"Flow ({rd_tag_for_label}) detector",
+                                options=["(not set)", "FLOW"],
+                                key=f"tank_{i}_rd_{r}_flow_detector",
+                            )
                     else:
                         st.caption("No rundowns configured for this tank.")
 
@@ -379,25 +532,26 @@ def render() -> None:
 
         primary = st.get_option("theme.primaryColor") or "#99CC00"
 
-        tank_labels = [
-            str(st.session_state.get(f"tank_{i}_tag", f"Tank_{i + 1}") or "").strip() or f"Tank_{i + 1}"
-            for i in range(n_tanks)
-        ]
+        # If a tank tag is empty, don't render it in the diagram.
+        included_tanks: list[tuple[int, str]] = []
+        for i in range(n_tanks):
+            tag = str(st.session_state.get(f"tank_{i}_tag", "") or "").strip()
+            if tag:
+                included_tanks.append((i, tag))
+
+        tank_labels = [tag for _, tag in included_tanks]
 
         rundowns_per_tank: list[int] = [
-            int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1) for i in range(n_tanks)
+            int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1) for i, _ in included_tanks
         ]
 
         rundown_labels_per_tank: list[list[str]] = []
-        for i in range(n_tanks):
+        for i, _ in included_tanks:
             n_rd = max(0, int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1))
             labels: list[str] = []
             for r in range(n_rd):
                 rd_tag = str(st.session_state.get(f"tank_{i}_rd_{r}_tag", f"RD_{i + 1}_{r + 1}") or "").strip()
-                flow_bph = _coerce_flow_bph(st.session_state.get(f"tank_{i}_rd_{r}_flow_bph", None))
                 label = rd_tag or f"RD_{i + 1}_{r + 1}"
-                if flow_bph is not None and flow_bph > 0:
-                    label = f"{label} ({flow_bph:.0f} BPH)"
                 labels.append(label)
             rundown_labels_per_tank.append(labels)
 

@@ -2,8 +2,20 @@ from __future__ import annotations
 
 # Streamlit executes the target file as a script, so relative imports like
 # `from .ui...` fail because there is no known parent package.
+import os
 import sys
 from pathlib import Path
+
+
+# ---- Internal switches ----
+# If True, the app runs in "Local data" mode:
+# - skips Foundry dropdowns
+# - allows selecting a local profile from Data/data_profile.json
+# - prepopulates Settings with local PI tag mapping defaults (if provided)
+local_data = True
+
+if local_data:
+    os.environ.setdefault("BLENDING_LOCAL_DATA", "1")
 
 if __package__ in (None, ""):
     project_root = Path(__file__).resolve().parent

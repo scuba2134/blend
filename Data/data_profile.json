@@ -3,7 +3,41 @@
     "tag": "TQE_Tk480",
     "filename": "TQE_Tk480_Heavy_Reformate_clean.xlsx",
     "inferentials": ["RVP","RON","MON","T50"],
-    "elements": ["Tank_1", "Tank_2", "RD_1", "RD_2"]
+    "elements": ["Tank_1", "Tank_2", "RD_1", "RD_2"],
+    "local_settings": {
+      "tanks": [
+        {
+          "tag": "Tank_1",
+          "pi_tags": {
+            "RON": "A81480OC",
+            "MON": "A81480OM",
+            "RVP": "A81480RV",
+            "T50": "A81480D5"
+          },
+          "level_tag": "L81480TV",
+          "rundowns": [
+            {
+              "tag": "RD_1",
+              "flow_tag": "F20031",
+              "pi_tags": {
+                "RON": "A20703OC",
+                "MON": "A20703OM",
+                "RVP": "A20703RV",
+                "T50": ""
+              }
+            }
+          ]
+        },
+        {
+          "tag": "Tank_2",
+          "rundowns": [
+            {
+              "tag": "RD_2"
+            }
+          ]
+        }
+      ]
+    }
   },
  {
     "tag": "TQE_Tk493",

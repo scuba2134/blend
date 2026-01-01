@@ -25,8 +25,22 @@ def tank_block(
     fill: str,
     border: str,
     badge: bool = True,
+    inset_lines: list[str] | None = None,
 ) -> str:
     level_pct = normalize_level(level_pct)
+    inset_html = ""
+    if inset_lines:
+        safe_lines = [
+            _escape_html(line) for line in inset_lines if isinstance(line, str) and line.strip()
+        ]
+        if safe_lines:
+            inset_html = (
+                "<div style=\"position:absolute;top:6px;left:6px;padding:6px 8px;border-radius:8px;"
+                "background:#ffffffcc;font:600 11px/1.25 ui-sans-serif,system-ui;color:#0f172a;\">"
+                + "<br/>".join(safe_lines)
+                + "</div>"
+            )
+
     badge_html = (
         f"""
       <div style=\"position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:6px;
@@ -43,7 +57,7 @@ def tank_block(
         """position:relative;background:linear-gradient(#f8fafc,#e2e8f0);overflow:hidden\">"""
         f"""  <div style=\"position:absolute;bottom:0;left:0;width:100%;height:{level_pct:.1f}%;"""
         f"""              background:{fill};transition:height 0.18s;\"></div>"""
-        f"""  {badge_html}</div>"""
+        f"""  {badge_html}{inset_html}</div>"""
     )
 
 
@@ -78,7 +92,7 @@ def _input_label_div(text: str, left_px: int, top_px: int, width_px: int) -> str
 
 
 def _pipe_label_div(text: str, center_x_px: int, center_y_px: int, max_width_px: int, border_color: str) -> str:
-    safe = _escape_html(text)
+    safe = _escape_html(text).replace("\n", "<br/>")
     return (
         f'<div style="position:absolute;left:{center_x_px}px;top:{center_y_px}px;'
         f'transform:translate(-50%,-50%);text-align:center;'
@@ -100,6 +114,7 @@ def render_diagram_html_from_dict(
     tank_border: str = "#3b82f6",
     blender_fill: str = "#f87171",
     blender_border: str = "#ef4444",
+    show_level_badge: bool = True,
 ) -> str:
     """Render a simple tanks->blender diagram to an HTML string.
 
@@ -147,13 +162,22 @@ def render_diagram_html_from_dict(
     for i, name in enumerate(names):
         data = tanks.get(name, {}) or {}
         lvl = data.get("level", 0.5)
+        inset_lines = data.get("inset") if isinstance(data.get("inset"), list) else None
         cy = y_centers[i]
         top = int(cy - h_t / 2)
         left = left_margin
 
         parts.append(
             f'<div style="position:absolute;left:{left}px;top:{top}px">'
-            + tank_block(lvl, w_t, h_t, fill=tank_fill, border=tank_border)
+            + tank_block(
+                lvl,
+                w_t,
+                h_t,
+                fill=tank_fill,
+                border=tank_border,
+                badge=show_level_badge,
+                inset_lines=inset_lines,
+            )
             + "</div>"
         )
         parts.append(_label_div(str(name), left, top - 24, w_t))
@@ -242,7 +266,17 @@ def render_diagram_html_from_dict(
     # blender + label
     parts.append(
         f'<div style="position:absolute;left:{blender_x}px;top:{blender_y}px">'
-        + tank_block(blender_level, w_b, h_b, fill=blender_fill, border=blender_border)
+        + tank_block(
+            blender_level,
+            w_b,
+            h_b,
+            fill=blender_fill,
+            border=blender_border,
+            badge=show_level_badge,
+            inset_lines=(
+                blender.get("inset") if isinstance(blender.get("inset"), list) else None
+            ),
+        )
         + "</div>"
     )
     parts.append(_label_div(str(blender_label), blender_x, blender_y - 28, w_b))
