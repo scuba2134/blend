@@ -9,9 +9,19 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from blending.app.views.diagram import render_diagram_html_from_dict
+from blending.app.data.refineries_dropdown import render_country_refinery_dropdowns
 
 
 INFERENTIAL_OPTIONS = ["RVP", "RON", "MON", "T50"]
+
+
+def _small_divider() -> None:
+    # Streamlit's st.divider() has fairly generous vertical spacing.
+    # Use a compact HR to keep section separation smaller.
+    st.markdown(
+        "<hr style='margin:0.35rem 0;border:none;border-top:1px solid rgba(49,51,63,0.2);' />",
+        unsafe_allow_html=True,
+    )
 
 
 def _project_root() -> Path:
@@ -44,9 +54,9 @@ def _load_persisted_state() -> dict:
 
 
 def _ensure_session_state_loaded_from_disk() -> None:
-    if st.session_state.get("_persist_loaded"):
-        return
-
+    # Streamlit can drop widget keys that aren't rendered on a given run.
+    # Backfill missing keys from disk every run so switching tanks/rundowns
+    # does not recreate tags with defaults.
     persisted = _load_persisted_state()
     for k, v in persisted.items():
         if isinstance(k, str) and not k.startswith("_") and k not in st.session_state:
@@ -178,22 +188,12 @@ def render() -> None:
 
     profiles = _load_profiles()
 
-    refinery_options = sorted(
-        {
-            refinery
-            for p in profiles
-            if (refinery := _refinery_from_tag(p.get("tag", "")))
-        }
-    )
-
-    selected_refinery = refinery_options[0] if refinery_options else ""
-    selected_unit = ""
-    selected_profile: dict | None = None
+    selected_profile: dict | None = profiles[0] if profiles else None
 
     with left_col:
         with st.container(border=True):
             st.subheader("Settings")
-            st.divider()
+            _small_divider()
 
             basics_col, tanks_col, rundowns_col = st.columns([1, 1, 1], gap="small")
 
@@ -203,50 +203,13 @@ def render() -> None:
                 st.text_input("Blender tag", key="blender_tag")
                 blender_tag = str(st.session_state.get("blender_tag") or "").strip() or "Blender"
 
-                st.divider()
+                _small_divider()
 
-                if refinery_options:
-                    if (
-                        "selected_refinery" not in st.session_state
-                        or st.session_state.get("selected_refinery") not in refinery_options
-                    ):
-                        st.session_state["selected_refinery"] = refinery_options[0]
-
-                    selected_refinery = st.selectbox(
-                        "Refinery",
-                        options=refinery_options,
-                        key="selected_refinery",
-                    )
-                    unit_candidates = [
-                        p for p in profiles if _refinery_from_tag(p.get("tag", "")) == selected_refinery
-                    ]
-                    unit_options = sorted({_unit_from_tag(p.get("tag", "")) for p in unit_candidates if p.get("tag")})
-
-                    if unit_options:
-                        if (
-                            "selected_unit" not in st.session_state
-                            or st.session_state.get("selected_unit") not in unit_options
-                        ):
-                            st.session_state["selected_unit"] = unit_options[0]
-                        selected_unit = st.selectbox(
-                            "Unit",
-                            options=unit_options,
-                            key="selected_unit",
-                        )
-                    else:
-                        st.session_state["selected_unit"] = ""
-                        selected_unit = ""
-
-                    for p in unit_candidates:
-                        if _unit_from_tag(p.get("tag", "")) == selected_unit:
-                            selected_profile = p
-                            break
-                else:
-                    st.selectbox("Refinery", options=["(no profiles found)"])
-                    st.selectbox("Unit", options=["(no profiles found)"])
+                # Country -> Refinery dropdowns (Foundry)
+                render_country_refinery_dropdowns()
 
                 default_inferentials = (selected_profile or {}).get("inferentials") or INFERENTIAL_OPTIONS
-                st.divider()
+                _small_divider()
                 st.session_state.setdefault(
                     "inferentials",
                     [i for i in default_inferentials if i in INFERENTIAL_OPTIONS],
@@ -320,7 +283,7 @@ def render() -> None:
                         )
                     )
 
-                    st.divider()
+                    _small_divider()
                     st.markdown("**Lab measurements**")
                     if inferentials:
                         for inf in inferentials:
@@ -332,7 +295,7 @@ def render() -> None:
                     else:
                         st.caption("Select at least one inferential to configure lab tags.")
 
-                    st.divider()
+                    _small_divider()
                     st.markdown("**Instruments**")
                     tank_tag_for_label = (
                         str(st.session_state.get(f"tank_{i}_tag", "") or "").strip() or "--"
@@ -385,7 +348,7 @@ def render() -> None:
                             key=f"tank_{i}_rd_{r}_flow_bph",
                         )
 
-                        st.divider()
+                        _small_divider()
                         st.markdown("**Lab measurements**")
                         if inferentials:
                             for inf in inferentials:
@@ -397,7 +360,7 @@ def render() -> None:
                         else:
                             st.caption("Select at least one inferential to configure lab tags.")
 
-                        st.divider()
+                        _small_divider()
                         st.markdown("**Instruments**")
                         rd_tag_for_label = (
                             str(st.session_state.get(f"tank_{i}_rd_{r}_tag", "") or "").strip() or "--"

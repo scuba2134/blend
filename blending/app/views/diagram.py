@@ -90,21 +90,6 @@ def _pipe_label_div(text: str, center_x_px: int, center_y_px: int, max_width_px:
     )
 
 
-def _rundown_key(label: str) -> str:
-    """Normalize a rundown label to a tag key.
-
-    The Settings page may append flow like: "RD_X (1200 BPH)".
-    For diagram grouping, treat all of those as the same rundown tag "RD_X".
-    """
-
-    s = (label or "").strip()
-    if not s:
-        return ""
-    if "(" in s:
-        s = s.split("(", 1)[0].strip()
-    return s
-
-
 def render_diagram_html_from_dict(
     *,
     tanks: Mapping[str, Mapping[str, Any]],
@@ -159,10 +144,6 @@ def render_diagram_html_from_dict(
 
     parts: list[str] = []
 
-    # Collect external inputs (rundowns) so we can render shared stubs when tags match.
-    # key -> {"display": str, "points": [(y, tank_left)]}
-    input_groups: dict[str, dict[str, Any]] = {}
-
     for i, name in enumerate(names):
         data = tanks.get(name, {}) or {}
         lvl = data.get("level", 0.5)
@@ -190,7 +171,7 @@ def render_diagram_html_from_dict(
             f'width:{branch_w}px;height:{pipe_d}px;background:{PIPE_OUT_COLOR};"></div>'
         )
 
-        # external input stubs (optional)
+        # external input stubs (rundowns): render independently per tank
         inputs = data.get("inputs")
         if isinstance(inputs, list) and inputs:
             n_inputs = len(inputs)
@@ -207,68 +188,24 @@ def render_diagram_html_from_dict(
                 if not label:
                     continue
 
-                key = _rundown_key(label)
-                if not key:
-                    continue
+                stub_left = int(left - input_stub_len)
+                stub_w = int(input_stub_len)
+                parts.append(
+                    f'<div style="position:absolute;left:{stub_left}px;top:{yk - pipe_d/2}px;'
+                    f'width:{stub_w}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+                )
 
-                grp = input_groups.get(key)
-                if grp is None:
-                    grp = {"display": label, "labels": [label], "points": []}
-                    input_groups[key] = grp
-                else:
-                    grp["labels"].append(label)
-                grp["points"].append((int(yk), int(left)))
-
-    # Render external input stubs (rundowns). If multiple tanks share the same tag,
-    # draw a single shared blue trunk with branches to each tank.
-    trunk_x = left_margin - input_stub_len
-    for key, grp in input_groups.items():
-        points = list(grp.get("points") or [])
-        if not points:
-            continue
-
-        labels = list(grp.get("labels") or [])
-        display = str(grp.get("display") or key)
-        # If flows differ (labels differ), show just the tag to avoid confusing output.
-        if len({(s or "").strip() for s in labels}) > 1:
-            display = key
-
-        points.sort(key=lambda t: t[0])
-        ys = [p[0] for p in points]
-        y_min, y_max = min(ys), max(ys)
-
-        if len(points) == 1:
-            yk, tank_left = points[0]
-            parts.append(
-                f'<div style="position:absolute;left:{trunk_x}px;top:{yk - pipe_d/2}px;'
-                f'width:{input_stub_len}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
-            )
-            badge_cx = int(trunk_x + (input_stub_len / 2))
-            parts.append(_pipe_label_div(display, badge_cx, yk, input_stub_len, PIPE_IN_COLOR))
-        else:
-            # vertical trunk
-            trunk_left = int(trunk_x)
-            trunk_top = int(y_min - pipe_d / 2)
-            trunk_h = int((y_max - y_min) + pipe_d)
-            parts.append(
-                f'<div style="position:absolute;left:{trunk_left}px;top:{trunk_top}px;'
-                f'width:{pipe_d}px;height:{trunk_h}px;background:{PIPE_IN_COLOR};"></div>'
-            )
-
-            # branches to each tank
-            for yk, tank_left in points:
-                branch_start_x = int(trunk_left + pipe_d)
-                branch_w = int(tank_left - branch_start_x)
-                if branch_w > 0:
-                    parts.append(
-                        f'<div style="position:absolute;left:{branch_start_x}px;top:{yk - pipe_d/2}px;'
-                        f'width:{branch_w}px;height:{pipe_d}px;background:{PIPE_IN_COLOR};"></div>'
+                # Place the badge on the stub, slightly away from the tank.
+                badge_cx = int(stub_left + int(0.65 * stub_w))
+                parts.append(
+                    _pipe_label_div(
+                        label,
+                        badge_cx,
+                        int(yk),
+                        max(60, int(input_stub_len * 0.90)),
+                        PIPE_IN_COLOR,
                     )
-
-            # badge centered on the shared inlet region
-            badge_cy = int((y_min + y_max) / 2)
-            badge_cx = int(trunk_x + (input_stub_len * 0.55))
-            parts.append(_pipe_label_div(display, badge_cx, badge_cy, input_stub_len, PIPE_IN_COLOR))
+                )
 
     # vertical manifold
     if y_centers:
