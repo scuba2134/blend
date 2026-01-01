@@ -1,5 +1,5 @@
 {
-  "saved_at": "2026-01-01T17:47:44Z",
+  "saved_at": "2026-01-01T19:35:51Z",
   "state": {
     "active_rundown_index_tank_0": 0,
     "active_rundown_index_tank_1": 0,
@@ -10,7 +10,7 @@
       "RON",
       "MON"
     ],
-    "n_tanks": 2,
+    "n_tanks": 1,
     "selected_refinery": {
       "__apiName": "Refinery",
       "__primaryKey": "Rotterdam",
@@ -91,7 +91,7 @@
     "tank_1_rd_0_pi_RVP": "",
     "tank_1_rd_0_pi_T50": "",
     "tank_1_rd_0_pi_flow": "",
-    "tank_1_rd_0_tag": "",
-    "tank_1_tag": ""
+    "tank_1_rd_0_tag": "RD_2",
+    "tank_1_tag": "Tank_2"
   }
 }

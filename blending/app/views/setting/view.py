@@ -361,6 +361,7 @@ def render() -> None:
                     key="inferentials",
                 )
 
+                _small_divider()
                 st.session_state.setdefault("n_tanks", 1)
                 n_tanks = int(
                     st.number_input(
@@ -412,17 +413,6 @@ def render() -> None:
                     st.session_state.setdefault(f"tank_{i}_tag", f"Tank_{i + 1}")
                     st.text_input("Tank tag", key=f"tank_{i}_tag")
 
-                    n_rundowns = int(
-                        st.number_input(
-                            "Number of rundowns",
-                            min_value=0,
-                            max_value=24,
-                            value=int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1),
-                            step=1,
-                            key=f"tank_{i}_n_rundowns",
-                        )
-                    )
-
                     _small_divider()
                     st.markdown("**Lab measurements**")
                     if inferentials:
@@ -458,6 +448,18 @@ def render() -> None:
                             key=f"tank_{i}_level_detector",
                         )
 
+                    _small_divider()
+                    n_rundowns = int(
+                        st.number_input(
+                            "Number of rundowns",
+                            min_value=0,
+                            max_value=24,
+                            value=int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1),
+                            step=1,
+                            key=f"tank_{i}_n_rundowns",
+                        )
+                    )
+
             with rundowns_col:
                 st.markdown("**Rundowns setup**")
 
@@ -469,7 +471,8 @@ def render() -> None:
                     n_rundowns = int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1)
 
                     def _rd_label(idx: int) -> str:
-                        tag = str(st.session_state.get(f"tank_{i}_rd_{idx}_tag", f"RD_{i + 1}_{idx + 1}") or "").strip()
+                        default = f"RD_{i + 1}" if idx == 0 else f"RD_{i + 1}_{idx + 1}"
+                        tag = str(st.session_state.get(f"tank_{i}_rd_{idx}_tag", default) or "").strip()
                         return tag or f"RD {idx + 1}"
 
                     if n_rundowns > 0:
@@ -486,7 +489,8 @@ def render() -> None:
 
                         r = active_rundown_index
 
-                        st.session_state.setdefault(f"tank_{i}_rd_{r}_tag", f"RD_{i + 1}_{r + 1}")
+                        default_rd = f"RD_{i + 1}" if r == 0 else f"RD_{i + 1}_{r + 1}"
+                        st.session_state.setdefault(f"tank_{i}_rd_{r}_tag", default_rd)
                         st.text_input("RD tag", key=f"tank_{i}_rd_{r}_tag")
 
                         _small_divider()
@@ -527,7 +531,6 @@ def render() -> None:
                         st.caption("No rundowns configured for this tank.")
 
     with right_col:
-        st.subheader("System diagram")
         st.caption("Starter diagram placeholder — we’ll wire this to live data next.")
 
         primary = st.get_option("theme.primaryColor") or "#99CC00"
@@ -550,8 +553,9 @@ def render() -> None:
             n_rd = max(0, int(st.session_state.get(f"tank_{i}_n_rundowns", 1) or 1))
             labels: list[str] = []
             for r in range(n_rd):
-                rd_tag = str(st.session_state.get(f"tank_{i}_rd_{r}_tag", f"RD_{i + 1}_{r + 1}") or "").strip()
-                label = rd_tag or f"RD_{i + 1}_{r + 1}"
+                default_rd = f"RD_{i + 1}" if r == 0 else f"RD_{i + 1}_{r + 1}"
+                rd_tag = str(st.session_state.get(f"tank_{i}_rd_{r}_tag", default_rd) or "").strip()
+                label = rd_tag or default_rd
                 labels.append(label)
             rundown_labels_per_tank.append(labels)
 
@@ -563,6 +567,44 @@ def render() -> None:
 
         blender["label"] = blender_tag
 
+        # Settings diagram: tag layout (no live numbers). In Local Data mode,
+        # show the configured PI tag mapping as small inset labels.
+        if _local_data_enabled():
+            for tank_index, tank_tag in included_tanks:
+                tank_entry = tanks.get(tank_tag)
+                if not isinstance(tank_entry, dict):
+                    continue
+
+                inset: list[str] = []
+                level_tag = str(st.session_state.get(f"tank_{tank_index}_pi_level", "") or "").strip()
+                if level_tag:
+                    inset.append(f"LEVEL: {level_tag}")
+                for inf in inferentials:
+                    tag = str(st.session_state.get(f"tank_{tank_index}_pi_{inf}", "") or "").strip()
+                    if tag:
+                        inset.append(f"{inf}: {tag}")
+                if inset:
+                    tank_entry["inset"] = inset
+
+                inputs = tank_entry.get("inputs")
+                if isinstance(inputs, list):
+                    n_rd = max(0, int(st.session_state.get(f"tank_{tank_index}_n_rundowns", 0) or 0))
+                    for r in range(min(n_rd, len(inputs))):
+                        rd_lines: list[str] = []
+                        rd_tag = str(st.session_state.get(f"tank_{tank_index}_rd_{r}_tag", "") or "").strip()
+                        if rd_tag:
+                            rd_lines.append(rd_tag)
+                        flow_tag = str(st.session_state.get(f"tank_{tank_index}_rd_{r}_pi_flow", "") or "").strip()
+                        if flow_tag:
+                            rd_lines.append(f"FLOW: {flow_tag}")
+                        for inf in inferentials:
+                            tag = str(st.session_state.get(f"tank_{tank_index}_rd_{r}_pi_{inf}", "") or "").strip()
+                            if tag:
+                                rd_lines.append(f"{inf}: {tag}")
+
+                        if rd_lines and isinstance(inputs[r], dict):
+                            inputs[r]["label"] = "\n".join(rd_lines)
+
         scale = 0.60
         html = render_diagram_html_from_dict(
             tanks=tanks,
@@ -572,6 +614,7 @@ def render() -> None:
             tank_border=primary,
             blender_fill=primary,
             blender_border=primary,
+            show_level_badge=False,
         )
 
         components.html(html, height=600, scrolling=False)

@@ -1,5 +1,3 @@
-import holoviews as hv
-
 def make_rvp_overlay(
     df_RD_series,
     Zn_TK_dict,
@@ -42,6 +40,7 @@ def make_rvp_overlay(
     #   H O L O V I E W S   B R A N C H
     # ------------------------------------------------------------------
     if engine_plot == "holoview":
+        import holoviews as hv
         # --- RD_1 curve (line only) ---
         rd_curve = hv.Curve(
             (df_RD_series[time_col], df_RD_series[inferential]),
@@ -330,8 +329,7 @@ def make_rvp_overlay(
                     )
                 )
 
-        # Show in notebook and also return the figure
-        fig.show()
+        # Return the figure; callers (e.g., Streamlit/Jupyter) control rendering.
         return fig
 
     else:
