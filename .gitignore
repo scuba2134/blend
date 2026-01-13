@@ -251,3 +251,4 @@ data-tmp/
 *.xlsx
 *.zip
 .ipynb_checkpoints/
+.lsp_symlink
