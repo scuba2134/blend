@@ -42,6 +42,45 @@ class DataFetcher:
             object_type=object_type,
         )
 
+    def get_objects_by_property(
+        self,
+        *,
+        ontology: str,
+        object_type: str,
+        property_name: str,
+        property_value: Any,
+        queryType: str = "eq",
+        **_: Any,
+    ) -> list[dict[str, Any]]:
+        """Compatibility helper.
+
+        The Foundry SDK supports server-side filtering/search, but this workspace's
+        `DataFetcher` wrapper intentionally keeps a tiny API surface.
+
+        This method provides a pragmatic fallback by listing objects and filtering
+        client-side. It supports `queryType='eq'`.
+        """
+
+        if queryType != "eq":
+            raise ValueError(f"Unsupported queryType: {queryType!r} (only 'eq' is supported)")
+
+        items = self.iterator_to_dicts(self.list_objects(ontology=ontology, object_type=object_type))
+        want = str(property_value)
+
+        out: list[dict[str, Any]] = []
+        for obj in items:
+            if not isinstance(obj, dict):
+                continue
+            v = obj.get(property_name)
+            if isinstance(v, dict):
+                # common patterns: {value: ...} or {name: ...}
+                v = v.get("value") or v.get("name")
+            if v is None:
+                continue
+            if str(v) == want:
+                out.append(obj)
+        return out
+
     def iterator_to_dicts(self, iterator):
         if iterator is None:
             return []

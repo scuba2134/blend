@@ -143,6 +143,7 @@ def _build_value_diagram(
                 level_value = _latest_numeric(level_df, col)
 
         inset: list[str] = []
+        outlet_lines: list[str] = []
         if level_value is not None:
             inset.append(f"LEVEL: {level_value:.2f}")
 
@@ -150,12 +151,13 @@ def _build_value_diagram(
             df = tank_dict.get(inf)
             v = _latest_numeric(df, inf)
             if v is not None:
-                inset.append(f"{inf}: {v:.2f}")
+                outlet_lines.append(f"{inf}: {v:.2f}")
 
         tanks[tank_key] = {
             "level": level_fill,
             "inputs": [],
             "inset": inset,
+            "outlet": outlet_lines,
         }
 
     # Attach configured RDs to their configured tank.
@@ -172,11 +174,6 @@ def _build_value_diagram(
             lines = [rd_key]
             if flow_val is not None:
                 lines.append(f"FLOW: {flow_val:.2f}")
-            for inf in inferentials:
-                df = rd_dict.get(inf)
-                v = _latest_numeric(df, inf)
-                if v is not None:
-                    lines.append(f"{inf}: {v:.2f}")
 
             tanks[tank_key]["inputs"].append({"label": "\n".join(lines)})
 

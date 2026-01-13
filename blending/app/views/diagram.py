@@ -135,10 +135,13 @@ def render_diagram_html_from_dict(
 
     param_w = int(140 * scale)
     left_margin = int(48 * scale) + param_w + int(12 * scale)
-    right_margin = int(160 * scale)
+    # Keep outlet margin modest so we don't leave lots of empty space.
+    right_margin = int(80 * scale)
     pipe_d = max(2, int(8 * scale))
     nozzle_len = int(18 * scale)
-    input_stub_len = max(nozzle_len, int(120 * scale))
+    # Rundown/input stub length (blue). Keep it long so the RD badge/info never
+    # overlaps the tank inset.
+    input_stub_len = max(nozzle_len, int(260 * scale))
     branch_gap = max(int(40 * scale), int(0.18 * w_t), param_w + int(12 * scale))
     # Dynamic vertical spacing between tanks:
     # - more space when there are few tanks
@@ -197,6 +200,26 @@ def render_diagram_html_from_dict(
             f'width:{branch_w}px;height:{pipe_d}px;background:{PIPE_OUT_COLOR};"></div>'
         )
 
+        # Outlet info box: keep LEVEL inside the tank, but show inferentials on the outlet.
+        outlet = data.get("outlet")
+        if isinstance(outlet, list):
+            safe_outlet = [str(x).strip() for x in outlet if isinstance(x, str) and str(x).strip()]
+            if safe_outlet:
+                # Place it close to the tank so it reads as the tank output,
+                # but still before the manifold to avoid collisions.
+                desired_cx = int(branch_x + max(int(54 * scale), int(0.30 * branch_w)))
+                max_cx = int(manifold_x - max(int(50 * scale), int(0.25 * branch_w)))
+                label_cx = min(desired_cx, max_cx)
+                parts.append(
+                    _pipe_label_div(
+                        "\n".join(safe_outlet),
+                        label_cx,
+                        int(cy),
+                        max(120, int(0.85 * branch_w)),
+                        PIPE_OUT_COLOR,
+                    )
+                )
+
         # external input stubs (rundowns): render independently per tank
         inputs = data.get("inputs")
         if isinstance(inputs, list) and inputs:
@@ -216,11 +239,13 @@ def render_diagram_html_from_dict(
 
                 stub_left = int(left - input_stub_len)
                 stub_right = int(left)
-                stub_w = int(input_stub_len)
+                # Avoid clipping on the left edge of the iframe/canvas.
+                stub_left = max(0, stub_left)
+                stub_w = max(1, int(stub_right - stub_left))
 
                 # Place the badge near the tank with a visible pipe segment between.
-                badge_gap_from_tank = max(int(26 * scale), int(0.20 * stub_w))
-                badge_cx = int(stub_right - badge_gap_from_tank)
+                # Keep it clearly to the left so it doesn't overlap the tank inset.
+                badge_cx = int(stub_left + int(0.42 * stub_w))
 
                 # Split the stub into 2 segments so the badge doesn't "erase" the line under it.
                 badge_span = max(int(54 * scale), int(0.40 * stub_w))

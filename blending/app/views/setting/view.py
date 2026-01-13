@@ -297,7 +297,8 @@ def _build_diagram_model(
 def render() -> None:
     _ensure_session_state_loaded_from_disk()
 
-    left_col, right_col = st.columns([1, 1], gap="small")
+    # Settings (left) 40% / Diagram (right) 60%
+    left_col, right_col = st.columns([2, 3], gap="small")
 
     profiles = _load_profiles()
 
@@ -616,6 +617,8 @@ def render() -> None:
             show_level_badge=False,
         )
 
-        components.html(html, height=600, scrolling=False)
+        # Center the diagram within the column and allow scrolling if it ever overflows.
+        centered = f'<div style="width:100%;display:flex;justify-content:center;">{html}</div>'
+        components.html(centered, height=600, scrolling=True)
 
     _persist_session_state_to_disk()
