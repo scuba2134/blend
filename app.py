@@ -12,7 +12,7 @@ from pathlib import Path
 # - skips Foundry dropdowns
 # - allows selecting a local profile from Data/data_profile.json
 # - prepopulates Settings with local PI tag mapping defaults (if provided)
-local_data = True
+local_data = False
 
 if local_data:
     os.environ.setdefault("BLENDING_LOCAL_DATA", "1")
