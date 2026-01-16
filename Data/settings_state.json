@@ -1,5 +1,5 @@
 {
-  "saved_at": "2026-01-14T16:38:41Z",
+  "saved_at": "2026-01-14T19:46:06Z",
   "state": {
     "active_rundown_index_tank_0": 0,
     "active_rundown_index_tank_1": 0,
@@ -9,7 +9,8 @@
     "blender_tag": "Blender",
     "inferentials": [
       "RVP",
-      "MON"
+      "MON",
+      "RON"
     ],
     "n_tanks": 2,
     "selected_refinery": {
@@ -40,7 +41,7 @@
     "tank_0_lab_RVP": "(not set)",
     "tank_0_lab_T50": "(not set)",
     "tank_0_level_detector": "(not set)",
-    "tank_0_n_rundowns": 0,
+    "tank_0_n_rundowns": 1,
     "tank_0_pi_MON": "A81480OM",
     "tank_0_pi_RON": "A81480OC",
     "tank_0_pi_RVP": "A81480RV",
